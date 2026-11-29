@@ -1,0 +1,34 @@
+# Removes the robot's own parts from the LiDAR scan.
+# Both boxes are in base_link.
+#   mast_and_load_box: x 0.30..1.30 m ahead of the body centre, y +-0.45 m: mast, carriage, forks, a carried
+#                      pallet. Obstacles beyond 1.30 m ahead are still seen, but things closer than that in
+#                      front of the robot are not, so keep speeds low.
+#   body_box:          x -0.45..0.30, y +-0.35 m: overhead guard posts, steering column and seat, which
+#                      cross the lidar plane (the lidar sits at x = -0.25).
+scan_to_scan_filter_chain:
+  ros__parameters:
+    use_sim_time: true
+    filter1:
+      name: mast_and_load_box
+      type: laser_filters/LaserScanBoxFilter
+      params:
+        box_frame: base_link
+        min_x: 0.30
+        max_x: 1.30
+        min_y: -0.45
+        max_y: 0.45
+        min_z: 0.0
+        max_z: 0.60
+        invert: false
+    filter2:
+      name: body_box
+      type: laser_filters/LaserScanBoxFilter
+      params:
+        box_frame: base_link
+        min_x: -0.45
+        max_x: 0.30
+        min_y: -0.35
+        max_y: 0.35
+        min_z: 0.0
+        max_z: 1.80
+        invert: false
