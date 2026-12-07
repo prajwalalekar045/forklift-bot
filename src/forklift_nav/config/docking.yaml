@@ -1,0 +1,72 @@
+# Nav2 docking server (opennav_docking) for the forklift: bays are "docks" in a dock database.
+#
+# Nothing about a bay lives in code. To add a bay, add a name to `docks` and an entry below.
+# The mission command takes the bay number N and docks at the dock named bay_N, whose ArUco id is N.
+#
+# How the pieces fit (all in metres, base_link is the robot centre):
+#   * Detected pose: the ArUco detector publishes /detected_dock_pose with the x axis pointing into the
+#     rack, at the marker. external_detection_translation_x then moves the target back to where
+#     base_link must stop with the forks 0.55 m into the pallet:
+#         -(dock_distance 0.875 camera-to-marker + camera 0.43 ahead of base_link) = -1.305
+#   * Staging pose: staging_x_offset behind the dock pose, leaving 0.8 m of free space in front of the
+#     pallet: -(0.55 insertion + 0.8 gap) = -1.35.
+#   * Database pose: where base_link sits when docked, [x, y, yaw] in the map. It is only used to
+#     reach the staging pose; the camera refines it from there. For a bay it is the marker plane
+#     moved 1.305 m back along the bay heading.
+#   * No battery: use_battery_status false makes "charging" mean "docked", so the same server docks
+#     and places pallets. The lift and lower are done by the forklift_vision docking node.
+
+docking_server:
+  ros__parameters:
+    use_sim_time: True
+    controller_frequency: 20.0
+    initial_perception_timeout: 10.0
+    wait_charge_timeout: 5.0
+    dock_approach_timeout: 60.0
+    undock_linear_tolerance: 0.05
+    undock_angular_tolerance: 0.1
+    max_retries: 2
+    base_frame: base_link
+    fixed_frame: odom
+    dock_backwards: false
+    dock_prestaging_tolerance: 0.5
+
+    # Dock type
+    dock_plugins: ['forklift_bay']
+    forklift_bay:
+      plugin: 'opennav_docking::SimpleChargingDock'
+      docking_threshold: 0.05
+      staging_x_offset: -1.35
+      staging_yaw_offset: 0.0
+      use_battery_status: false
+      use_stall_detection: false
+      use_external_detection_pose: true
+      external_detection_timeout: 1.0
+      external_detection_translation_x: -1.305
+      external_detection_translation_y: 0.0
+      external_detection_rotation_roll: 0.0
+      external_detection_rotation_pitch: 0.0
+      external_detection_rotation_yaw: 0.0
+      filter_coef: 0.1
+
+    # Dock database: one entry per bay (bay_N <-> ArUco id N)
+    docks: ['bay_0', 'bay_1']
+    bay_0:                      # pallet in it at the start, robot drives +y into the wall
+      type: 'forklift_bay'
+      frame: map
+      pose: [-3.75, 8.915, 1.5708]
+    bay_1:                      # empty, robot drives -y into the wall
+      type: 'forklift_bay'
+      frame: map
+      pose: [1.8, -8.915, -1.5708]
+
+    controller:
+      k_phi: 3.0
+      k_delta: 2.0
+      v_linear_min: 0.05
+      v_linear_max: 0.15
+      v_angular_max: 0.4
+      slowdown_radius: 0.25
+      # The lidar is blind 0.3-1.3 m ahead (mast, forks, pallet are filtered out) and the rack panel
+      # is meant to be touched, so do not stop for obstacles during the final approach.
+      use_collision_detection: false
